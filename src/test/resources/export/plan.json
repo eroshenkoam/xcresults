@@ -1,0 +1,18 @@
+{
+  "summaries": {
+    "_values": [{
+      "testableSummaries": {
+        "_values": [{
+          "targetName": { "_value": "ExampleTests" },
+          "tests": {
+            "_values": [{
+              "subtests": {
+                "_values": [{ "summaryRef": { "id": { "_value": "summary" } } }]
+              }
+            }]
+          }
+        }]
+      }
+    }]
+  }
+}

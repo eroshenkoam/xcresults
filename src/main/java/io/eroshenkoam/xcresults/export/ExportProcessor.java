@@ -91,7 +91,7 @@ public class ExportProcessor {
         final JsonNode node = readSummary();
 
         final Map<String, ExportMeta> testRefIds = new HashMap<>();
-        for (JsonNode action : values(node, ACTIONS)) {
+        for (JsonNode action : values(node.required(ACTIONS))) {
             if (action.get(ACTION_RESULT).has(TEST_REF)) {
                 final ExportMeta meta = new ExportMeta();
                 if (action.has(RUN_DESTINATION)) {
@@ -107,8 +107,8 @@ public class ExportProcessor {
         final Map<JsonNode, ExportMeta> testSummaries = new HashMap<>();
         testRefIds.forEach((testRefId, meta) -> {
             final JsonNode testRef = getReference(testRefId);
-            for (JsonNode summary : values(testRef, SUMMARIES)) {
-                for (JsonNode testableSummary : values(summary, TESTABLE_SUMMARIES)) {
+            for (JsonNode summary : values(testRef.required(SUMMARIES))) {
+                for (JsonNode testableSummary : values(summary.required(TESTABLE_SUMMARIES))) {
                     final ExportMeta testMeta = getTestMeta(meta, testableSummary);
                     if (testableSummary.has(TESTS) && testableSummary.get(TESTS).has(VALUES)) {
                         for (JsonNode test : values(testableSummary, TESTS)) {
@@ -280,7 +280,7 @@ public class ExportProcessor {
                 "--output-path", output.toAbsolutePath().toString()
         );
 
-        readProcessOutput(exportBuilder, (i) -> null);
+        readProcessOutputAsString(exportBuilder);
 
         if (FILE_EXTENSION_HEIC.equals(FilenameUtils.getExtension(output.toString()))) {
             convertHeicToJpeg(output);

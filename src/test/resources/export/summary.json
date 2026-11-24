@@ -1,0 +1,24 @@
+{
+  "name": { "_value": "testExample" },
+  "testStatus": { "_value": "Success" },
+  "failureSummaries": { "_type": { "_name": "Array" } },
+  "activitySummaries": {
+    "_values": [{
+      "title": { "_value": "Tap button" },
+      "failureSummaryIDs": { "_type": { "_name": "Array" } },
+      "attachments": { "_type": { "_name": "Array" } },
+      "subactivities": {
+        "_values": [{
+          "title": { "_value": "Capture log" },
+          "subactivities": { "_type": { "_name": "Array" } },
+          "attachments": {
+            "_values": [{
+              "filename": { "_value": "log.txt" },
+              "payloadRef": { "id": { "_value": "payload" } }
+            }]
+          }
+        }]
+      }
+    }]
+  }
+}

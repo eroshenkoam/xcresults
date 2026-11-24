@@ -8,12 +8,13 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.Callable;
 
 @CommandLine.Command(
         name = "export", mixinStandardHelpOptions = true,
         description = "Export XC test results to json with attachments"
 )
-public class ExportCommand implements Runnable {
+public class ExportCommand implements Callable<Integer> {
 
     @CommandLine.Option(
             names = {"--format"},
@@ -51,25 +52,22 @@ public class ExportCommand implements Runnable {
     protected Path outputPath;
 
     @Override
-    public void run() {
-        try {
-            final List<Path> input = getInputPaths();
-            final Path output = getOutputPath();
-            if (Objects.isNull(output)) {
-                System.out.println("Output path [-o, --output] is required");
-                return;
-            }
-            if (Files.exists(output)) {
-                System.out.println("Delete existing output directory...");
-                FileUtils.deleteDirectory(output.toFile());
-            }
-            Files.createDirectories(output);
-            for (Path path: input) {
-                runUnsafe(path, output);
-            }
-        } catch (Exception e) {
-            e.printStackTrace(System.out);
+    public Integer call() throws Exception {
+        final List<Path> input = getInputPaths();
+        final Path output = getOutputPath();
+        if (Objects.isNull(output)) {
+            System.err.println("Output path [-o, --output] is required");
+            return 2;
         }
+        if (Files.exists(output)) {
+            System.out.println("Delete existing output directory...");
+            FileUtils.deleteDirectory(output.toFile());
+        }
+        Files.createDirectories(output);
+        for (Path path : input) {
+            runUnsafe(path, output);
+        }
+        return 0;
     }
 
     private void runUnsafe(final Path input, final Path output) throws Exception  {

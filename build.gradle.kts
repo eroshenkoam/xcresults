@@ -46,3 +46,7 @@ dependencies {
 
     testImplementation("junit:junit:4.12")
 }
+
+tasks.test {
+    systemProperty("xcresults.testClasspath", sourceSets.main.get().runtimeClasspath.asPath)
+}

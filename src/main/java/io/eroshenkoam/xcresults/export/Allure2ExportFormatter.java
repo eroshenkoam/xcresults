@@ -61,7 +61,6 @@ public class Allure2ExportFormatter implements ExportFormatter {
     private static final String NAME = "name";
     private static final String FILENAME = "filename";
     private static final String VALUE = "_value";
-    private static final String VALUES = "_values";
 
     private static final String SUITE = "suite";
 
