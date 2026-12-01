@@ -6,8 +6,8 @@ import org.apache.commons.io.IOUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Objects;
 
 public final class ProcessUtil {
 
@@ -26,16 +26,22 @@ public final class ProcessUtil {
     public static <T> T readProcessOutput(final ProcessBuilder builder,
                                           final ThrowableFunction<InputStream, T> reader) {
         try {
-            final Process process = builder.start();
+            final Process process = builder.redirectError(ProcessBuilder.Redirect.INHERIT).start();
             try (InputStream input = process.getInputStream()) {
-                if (Objects.nonNull(input)) {
-                    return reader.apply(input);
-                } else {
-                    return null;
+                final T result = reader.apply(input);
+                final int status = process.waitFor();
+                if (status != 0) {
+                    throw new IOException(String.join(" ", builder.command()) + " exited with status " + status);
                 }
+                return result;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while running " + builder.command(), e);
+            } finally {
+                process.destroy();
             }
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new UncheckedIOException(e);
         }
     }
 
