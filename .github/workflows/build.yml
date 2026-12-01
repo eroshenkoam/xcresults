@@ -1,21 +1,31 @@
 name: Build
 
 on:
+  pull_request:
   push:
     branches:
       - '*'
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v3
+      - uses: actions/setup-java@v5
+        id: jdk11
+        with:
+          distribution: temurin
+          java-version: '11'
       - uses: graalvm/setup-graalvm@v1
         with:
           java-version: '17'
           distribution: 'graalvm'
-      - run: ./gradlew build
-      - run: ./gradlew nativeCompile
+      - run: ./gradlew -Dorg.gradle.java.installations.fromEnv=JDK11_HOME build nativeCompile
+        env:
+          JDK11_HOME: ${{ steps.jdk11.outputs.path }}
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
