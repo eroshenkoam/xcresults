@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 
 import static io.eroshenkoam.xcresults.export.ExportProcessor.FILE_EXTENSION_HEIC;
 import static io.eroshenkoam.xcresults.util.FormatUtil.getAttachmentFileName;
+import static io.eroshenkoam.xcresults.util.FormatUtil.getAttributeValues;
 import static io.eroshenkoam.xcresults.util.FormatUtil.parseDate;
 import static java.util.Objects.isNull;
 
@@ -87,17 +88,12 @@ public class Allure2ExportFormatter implements ExportFormatter {
                 .setCurrent(result)
                 .setPath(Collections.singletonList(result));
         context.setFailures(new HashMap<>());
-        if (node.has(FAILURE_SUMMARIES)) {
-            node.get(FAILURE_SUMMARIES).get(VALUES).forEach(failure -> {
-                final String key = failure.get(ACTIVITY_UUID).get(VALUE).asText();
-                context.getFailures().put(key, failure);
-            });
+        for (JsonNode failure : getAttributeValues(node, FAILURE_SUMMARIES)) {
+            final String key = failure.get(ACTIVITY_UUID).get(VALUE).asText();
+            context.getFailures().put(key, failure);
         }
-        if (node.has(ACTIVITY_SUMMARIES)) {
-            final Iterable<JsonNode> activities = node.get(ACTIVITY_SUMMARIES).get(VALUES);
-            for (JsonNode activity : activities) {
-                parseStep(activity, context);
-            }
+        for (JsonNode activity : getAttributeValues(node, ACTIVITY_SUMMARIES)) {
+            parseStep(activity, context);
         }
         final Optional<StepResult> topLevelFailure = context.getFailures().values().stream()
                 .filter(this::isTopLevelFailure)
@@ -222,24 +218,19 @@ public class Allure2ExportFormatter implements ExportFormatter {
             step.setStart(parseDate(activity.get(ACTIVITY_START).get(VALUE).asText()));
             step.setStop(parseDate(activity.get(ACTIVITY_FINISH).get(VALUE).asText()));
         }
-        if (activity.has(SUBACTIVITIES)) {
-            for (JsonNode subActivity : activity.get(SUBACTIVITIES).get(VALUES)) {
-                parseStep(subActivity, context.child(step));
-            }
+        for (JsonNode subActivity : getAttributeValues(activity, SUBACTIVITIES)) {
+            parseStep(subActivity, context.child(step));
         }
-        if (activity.has(ACTIVITY_FAILURE_SUMMARY_IDS)) {
-            final Iterable<JsonNode> activityFailures = activity.get(ACTIVITY_FAILURE_SUMMARY_IDS).get(VALUES);
-            for (JsonNode activityFailureUuid : activityFailures) {
-                final String uuid = activityFailureUuid.get(VALUE).asText();
-                final StepResult failureStep = getFailureStep(context.getFailures().get(uuid));
-                step.getSteps().add(failureStep);
-                step.setStatus(failureStep.getStatus());
-                step.setStatusDetails(failureStep.getStatusDetails());
-                context.getPath().forEach(item -> {
-                    item.setStatusDetails(failureStep.getStatusDetails());
-                    item.setStatus(failureStep.getStatus());
-                });
-            }
+        for (JsonNode activityFailureUuid : getAttributeValues(activity, ACTIVITY_FAILURE_SUMMARY_IDS)) {
+            final String uuid = activityFailureUuid.get(VALUE).asText();
+            final StepResult failureStep = getFailureStep(context.getFailures().get(uuid));
+            step.getSteps().add(failureStep);
+            step.setStatus(failureStep.getStatus());
+            step.setStatusDetails(failureStep.getStatusDetails());
+            context.getPath().forEach(item -> {
+                item.setStatusDetails(failureStep.getStatusDetails());
+                item.setStatus(failureStep.getStatus());
+            });
         }
         context.getCurrent().getSteps().add(step);
     }
@@ -267,7 +258,12 @@ public class Allure2ExportFormatter implements ExportFormatter {
         for (int i = 0; i < steps.size(); i++) {
             final StepResult prevStep = steps.get(i == 0 ? 0 : i - 1);
             final StepResult currStep = steps.get(i);
-            if (prevStep.getStop() <= step.getStart() && step.getStop() <= currStep.getStart()) {
+            if (Objects.nonNull(prevStep.getStop())
+                    && Objects.nonNull(step.getStart())
+                    && Objects.nonNull(step.getStop())
+                    && Objects.nonNull(currStep.getStart())
+                    && prevStep.getStop() <= step.getStart()
+                    && step.getStop() <= currStep.getStart()) {
                 position = i;
                 break;
             }
@@ -325,9 +321,7 @@ public class Allure2ExportFormatter implements ExportFormatter {
                 .setStart(timestamp)
                 .setStop(timestamp);
         failureStep.setStatusDetails(failedDetails);
-        if (activityFailure.has(ATTACHMENTS)) {
-            failureStep.getAttachments().addAll(getAttachments(activityFailure.get(ATTACHMENTS).get(VALUES)));
-        }
+        failureStep.getAttachments().addAll(getAttachments(getAttributeValues(activityFailure, ATTACHMENTS)));
         return failureStep;
     }
 
@@ -336,7 +330,7 @@ public class Allure2ExportFormatter implements ExportFormatter {
             final JsonNode context = activityFailure.get(SOURCE_CODE_CONTEXT);
             if (context.has(CALL_STACK)) {
                 final List<String> lines = new ArrayList<>();
-                for (JsonNode line : context.findValue(CALL_STACK).get(VALUES)) {
+                for (JsonNode line : getAttributeValues(context, CALL_STACK)) {
                     Optional.ofNullable(line.get(SYMBOL_INFO))
                             .map(v -> v.findValue(LOCATION))
                             .flatMap(this::getFileLineNumber)

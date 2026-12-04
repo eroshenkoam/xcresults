@@ -47,6 +47,8 @@ xcresults export /path/to/Test.xcresult -o /path/to/outputDirectory
 xcresults export /path/to/First.xcresult /path/to/Second.xcresult -o /path/to/outputDirectory
 ```
 
+Empty XCResult arrays that omit `_values` are supported, including in bundles with test retries.
+
 After exporting, you can generate an Allure report with the following command:
 
 ```bash

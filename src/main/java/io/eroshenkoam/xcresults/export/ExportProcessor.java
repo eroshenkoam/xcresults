@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import static io.eroshenkoam.xcresults.util.FormatUtil.getResultFilePath;
+import static io.eroshenkoam.xcresults.util.FormatUtil.getAttributeValues;
 import static io.eroshenkoam.xcresults.util.FormatUtil.parseDate;
 import static io.eroshenkoam.xcresults.util.ProcessUtil.*;
 
@@ -191,19 +192,15 @@ public class ExportProcessor {
 
     private Map<String, String> getAttachmentRefs(final JsonNode test) {
         final Map<String, String> refs = new HashMap<>();
-        if (test.has(ATTACHMENTS)) {
-            for (final JsonNode attachment : test.get(ATTACHMENTS).get(VALUES)) {
-                if (attachment.has(PAYLOAD_REF)) {
-                    final String fileName = attachment.get(FILENAME).get(VALUE).asText();
-                    final String attachmentRef = attachment.get(PAYLOAD_REF).get(ID).get(VALUE).asText();
-                    refs.put(fileName, attachmentRef);
-                }
+        for (final JsonNode attachment : getAttributeValues(test, ATTACHMENTS)) {
+            if (attachment.has(PAYLOAD_REF)) {
+                final String fileName = attachment.get(FILENAME).get(VALUE).asText();
+                final String attachmentRef = attachment.get(PAYLOAD_REF).get(ID).get(VALUE).asText();
+                refs.put(fileName, attachmentRef);
             }
         }
-        if (test.has(SUBACTIVITIES)) {
-            for (final JsonNode subActivity : test.get(SUBACTIVITIES).get(VALUES)) {
-                refs.putAll(getAttachmentRefs(subActivity));
-            }
+        for (final JsonNode subActivity : getAttributeValues(test, SUBACTIVITIES)) {
+            refs.putAll(getAttachmentRefs(subActivity));
         }
         return refs;
     }
@@ -219,20 +216,10 @@ public class ExportProcessor {
             }
         }
 
-        if (test.has(SUBTESTS)) {
-            for (final JsonNode subTest : test.get(SUBTESTS).get(VALUES)) {
-                summaries.addAll(getTestSummaries(subTest));
-            }
+        for (final JsonNode subTest : getAttributeValues(test, SUBTESTS)) {
+            summaries.addAll(getTestSummaries(subTest));
         }
         return summaries;
-    }
-
-    private List<JsonNode> getAttributeValues(final JsonNode node, final String attributeName) {
-        final List<JsonNode> result = new ArrayList<>();
-        if (node.has(attributeName) && node.get(attributeName).has(VALUES)) {
-            node.get(attributeName).get(VALUES).forEach(result::add);
-        }
-        return result;
     }
 
     private static boolean isLegacyMode() {

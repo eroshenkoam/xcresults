@@ -8,3 +8,5 @@ build
 
 # Project files
 CommandTest.java
+
+test-data/
