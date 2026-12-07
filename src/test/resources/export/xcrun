@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+test "$1" = xcresulttool
+command=$2
+shift 2
+id=root
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --path) bundle=$2; shift 2 ;;
+        --id) id=$2; shift 2 ;;
+        --output-path) output=$2; shift 2 ;;
+        --format|--type) shift 2 ;;
+        --legacy) shift ;;
+        *) exit 2 ;;
+    esac
+done
+case "$command" in
+    get) cat "$bundle/$id.json" ;;
+    export) cp "$bundle/$id" "$output" ;;
+    *) exit 2 ;;
+esac
