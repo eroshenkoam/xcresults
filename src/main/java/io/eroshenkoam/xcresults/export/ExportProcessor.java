@@ -126,11 +126,19 @@ public class ExportProcessor {
         System.out.printf("Export information about %s test summaries...%n", testSummaries.size());
         final Map<String, String> attachmentsRefs = new HashMap<>();
         final Map<Path, TestResult> testResults = new HashMap<>();
+        int failedSummaries = 0;
         for (final Map.Entry<JsonNode, ExportMeta> entry : testSummaries.entrySet()) {
             final JsonNode testSummary = entry.getKey();
             final ExportMeta meta = entry.getValue();
 
-            final TestResult testResult = new Allure2ExportFormatter().format(meta, testSummary);
+            final TestResult testResult;
+            try {
+                testResult = new Allure2ExportFormatter().format(meta, testSummary);
+            } catch (RuntimeException e) {
+                failedSummaries++;
+                System.err.printf("Could not export test summary %s: %s%n", testSummary.path("identifier").path("_value").asText(), e);
+                continue;
+            }
             final Path testSummaryPath = getResultFilePath(outputPath);
             mapper.writeValue(testSummaryPath.toFile(), testResult);
 
@@ -147,6 +155,9 @@ public class ExportProcessor {
                 });
             });
             testResults.put(testSummaryPath, testResult);
+        }
+        if (failedSummaries > 0) {
+            System.err.printf("Skipped %s of %s test summaries that could not be exported%n", failedSummaries, testSummaries.size());
         }
         System.out.printf("Export information about %s attachments...%n", attachmentsRefs.size());
         for (Map.Entry<String, String> attachment : attachmentsRefs.entrySet()) {
