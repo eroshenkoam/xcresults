@@ -55,4 +55,5 @@ dependencies {
 
 tasks.test {
     systemProperty("xcresults.testClasspath", sourceSets.main.get().runtimeClasspath.asPath)
+    systemProperty("xcresults.version", project.version.toString())
 }
