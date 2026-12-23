@@ -41,9 +41,8 @@ public class BrokenPostProcessor implements ExportPostProcessor {
     }
 
     private void updateStatus(final Path path, final TestResult testResult, final BrokenConfig config) {
-        if (Objects.nonNull(testResult.getStatus()) && testResult.getStatus().equals(Status.FAILED)) {
-            final StatusDetails statusDetails = testResult.getStatusDetails();
-
+        final StatusDetails statusDetails = testResult.getStatusDetails();
+        if (testResult.getStatus() == Status.FAILED && Objects.nonNull(statusDetails)) {
             final String message = Optional.ofNullable(statusDetails.getMessage()).orElse("");
             final String trace = Optional.ofNullable(statusDetails.getTrace()).orElse("");
 
@@ -64,7 +63,7 @@ public class BrokenPostProcessor implements ExportPostProcessor {
                     .map(pattern -> pattern.matcher(message).matches())
                     .orElse(false);
             final boolean traceMatched = Optional.ofNullable(matcher.getTracePattern())
-                    .map(pattern -> pattern.matcher(message).matches())
+                    .map(pattern -> pattern.matcher(trace).matches())
                     .orElse(false);
             if (messageMatched || traceMatched) {
                 return true;
