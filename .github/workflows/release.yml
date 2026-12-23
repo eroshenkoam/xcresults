@@ -4,41 +4,78 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ github.event.release.tag_name }}
+
 jobs:
   build:
-    runs-on: ${{ matrix.agent }}
-    env:
-      RELEASE_TAG: ${{ github.event.release.tag_name }}
+    uses: ./.github/workflows/build.yml
+
+  native:
+    needs: build
     strategy:
+      fail-fast: false
       matrix:
-        agent: [ "macos-14", "macos-latest" ]
+        include:
+          - runner: macos-latest
+            arch: arm64
+            asset: xcresults-arm64
+          - runner: macos-15-intel
+            arch: x86_64
+            asset: xcresults-amd64
+    runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        id: jdk11
+        with:
+          distribution: temurin
+          java-version: '11'
       - uses: graalvm/setup-graalvm@v1
         with:
           java-version: '17'
           distribution: 'graalvm'
-      - run: echo "arch=$(arch)" >> $GITHUB_OUTPUT
-        id: meta
-      - run: |
-          ./gradlew build nativeCompile -Pversion="$RELEASE_TAG"
-          test "$(./build/native/nativeCompile/xcresults --version)" = "$RELEASE_TAG"
-          cp ./build/native/nativeCompile/xcresults ./xcresults
-          cp ./build/native/nativeCompile/xcresults ./xcresults-${{ steps.meta.outputs.arch }}
-      - uses: actions/upload-release-asset@v1.0.1
+      - name: Build and verify the native CLI
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JDK11_HOME: ${{ steps.jdk11.outputs.path }}
+          ARCH: ${{ matrix.arch }}
+          ASSET: ${{ matrix.asset }}
+        run: |
+          test -n "$RELEASE_TAG"
+          ./gradlew -Dorg.gradle.java.installations.fromEnv=JDK11_HOME -Pversion="$RELEASE_TAG" nativeCompile
+          binary=build/native/nativeCompile/xcresults
+          file "$binary"
+          test "$(lipo -archs "$binary")" = "$ARCH"
+          test "$("$binary" --version)" = "$RELEASE_TAG"
+          "$binary" export --help
+          cp "$binary" "$ASSET"
+      - uses: actions/upload-artifact@v6
         with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_content_type: application/octet-stream
-          asset_path: xcresults-${{ steps.meta.outputs.arch }}
-          asset_name: xcresults-${{ steps.meta.outputs.arch }}
-      - uses: actions/upload-release-asset@v1.0.1
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: native
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: xcresults-*
+          merge-multiple: true
+          path: dist
+      - name: Upload both architectures and their legacy names
+        working-directory: dist
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_content_type: application/octet-stream
-          asset_path: xcresults
-          asset_name: xcresults
-        if: ${{ steps.meta.outputs.arch == 'arm64' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp xcresults-arm64 xcresults
+          cp xcresults-amd64 xcresults-i386
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            xcresults-arm64 xcresults-amd64 xcresults xcresults-i386
