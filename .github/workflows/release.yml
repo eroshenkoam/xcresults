@@ -7,14 +7,60 @@ on:
 permissions:
   contents: read
 
+env:
+  RELEASE_TAG: ${{ github.event.release.tag_name }}
+
 jobs:
   build:
     uses: ./.github/workflows/build.yml
-    with:
-      version: ${{ github.event.release.tag_name }}
+
+  native:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+            asset: xcresults-arm64
+          - runner: macos-15-intel
+            arch: x86_64
+            asset: xcresults-amd64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        id: jdk11
+        with:
+          distribution: temurin
+          java-version: '11'
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '17'
+          distribution: 'graalvm'
+      - name: Build and verify the native CLI
+        env:
+          JDK11_HOME: ${{ steps.jdk11.outputs.path }}
+          ARCH: ${{ matrix.arch }}
+          ASSET: ${{ matrix.asset }}
+        run: |
+          test -n "$RELEASE_TAG"
+          ./gradlew -Dorg.gradle.java.installations.fromEnv=JDK11_HOME -Pversion="$RELEASE_TAG" nativeCompile
+          binary=build/native/nativeCompile/xcresults
+          file "$binary"
+          test "$(lipo -archs "$binary")" = "$ARCH"
+          test "$("$binary" --version)" = "$RELEASE_TAG"
+          "$binary" export --help
+          cp "$binary" "$ASSET"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+          retention-days: 1
 
   publish:
-    needs: build
+    needs: native
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -28,7 +74,6 @@ jobs:
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           cp xcresults-arm64 xcresults
           cp xcresults-amd64 xcresults-i386

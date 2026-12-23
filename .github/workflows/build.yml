@@ -4,16 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      version:
-        description: Version to embed (defaults to the Gradle project version)
-        type: string
   workflow_call:
-    inputs:
-      version:
-        type: string
-        required: true
 
 permissions:
   contents: read
@@ -29,51 +20,3 @@ jobs:
           java-version: '11'
           cache: gradle
       - run: ./gradlew build
-
-  native:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-latest
-            arch: arm64
-            asset: xcresults-arm64
-          - runner: macos-15-intel
-            arch: x86_64
-            asset: xcresults-amd64
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v5
-        id: jdk11
-        with:
-          distribution: temurin
-          java-version: '11'
-      - uses: graalvm/setup-graalvm@v1
-        with:
-          java-version: '17'
-          distribution: 'graalvm'
-      - name: Build and verify the native CLI
-        env:
-          JDK11_HOME: ${{ steps.jdk11.outputs.path }}
-          VERSION: ${{ inputs.version }}
-          ARCH: ${{ matrix.arch }}
-          ASSET: ${{ matrix.asset }}
-        run: |
-          version="${VERSION:-$(sed -n 's/^version=//p' gradle.properties)}"
-          test -n "$version"
-          ./gradlew -Dorg.gradle.java.installations.fromEnv=JDK11_HOME -Pversion="$version" nativeCompile
-          binary=build/native/nativeCompile/xcresults
-          file "$binary"
-          test "$(lipo -archs "$binary")" = "$ARCH"
-          test "$("$binary" --version)" = "$version"
-          "$binary" export --help
-          cp "$binary" "$ASSET"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: ${{ matrix.asset }}
-          path: ${{ matrix.asset }}
-          if-no-files-found: error
-          retention-days: 1
