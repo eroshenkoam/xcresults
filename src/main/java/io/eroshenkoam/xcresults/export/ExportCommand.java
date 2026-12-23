@@ -1,5 +1,6 @@
 package io.eroshenkoam.xcresults.export;
 
+import io.eroshenkoam.xcresults.MainCommand;
 import org.apache.commons.io.FileUtils;
 import picocli.CommandLine;
 
@@ -12,6 +13,7 @@ import java.util.concurrent.Callable;
 
 @CommandLine.Command(
         name = "export", mixinStandardHelpOptions = true,
+        versionProvider = MainCommand.VersionProvider.class,
         description = "Export XC test results to json with attachments"
 )
 public class ExportCommand implements Callable<Integer> {
@@ -70,7 +72,7 @@ public class ExportCommand implements Callable<Integer> {
         return 0;
     }
 
-    private void runUnsafe(final Path input, final Path output) throws Exception  {
+    private void runUnsafe(final Path input, final Path output) throws Exception {
         System.out.printf("Export xcresults from [%s] to [%s]\n", input, output);
         final ExportProcessor processor = new ExportProcessor(
                 input, output, brokenConfigPath, addCarouselAttachment, carouselTemplatePath

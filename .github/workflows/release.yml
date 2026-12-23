@@ -7,6 +7,8 @@ on:
 jobs:
   build:
     runs-on: ${{ matrix.agent }}
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
     strategy:
       matrix:
         agent: [ "macos-14", "macos-latest" ]
@@ -18,9 +20,9 @@ jobs:
           distribution: 'graalvm'
       - run: echo "arch=$(arch)" >> $GITHUB_OUTPUT
         id: meta
-      - run: ./gradlew build
       - run: |
-          ./gradlew nativeCompile
+          ./gradlew build nativeCompile -Pversion="$RELEASE_TAG"
+          test "$(./build/native/nativeCompile/xcresults --version)" = "$RELEASE_TAG"
           cp ./build/native/nativeCompile/xcresults ./xcresults
           cp ./build/native/nativeCompile/xcresults ./xcresults-${{ steps.meta.outputs.arch }}
       - uses: actions/upload-release-asset@v1.0.1
