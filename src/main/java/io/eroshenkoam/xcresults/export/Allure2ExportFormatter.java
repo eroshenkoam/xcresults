@@ -111,16 +111,20 @@ public class Allure2ExportFormatter implements ExportFormatter {
         if (Objects.isNull(result.getStart())) {
             result.setStart(meta.getStart());
         }
-        if (Objects.nonNull(result.getStart())) {
-            if (node.has(DURATION)) {
-                final Double durationText = node.get(DURATION).get(VALUE).asDouble();
-                long durationToMillis = (long) (durationText * 1000);
-                result.setStop(result.getStart() + durationToMillis);
+        final List<StepResult> steps = result.getSteps();
+        if (!steps.isEmpty()) {
+            Optional.ofNullable(steps.get(0).getStart()).ifPresent(result::setStart);
+            if (Objects.nonNull(steps.get(steps.size() - 1).getStop())) {
+                // A failure can start last while an earlier activity is still running.
+                steps.stream().map(StepResult::getStop)
+                        .filter(Objects::nonNull)
+                        .max(Long::compareTo)
+                        .ifPresent(result::setStop);
             }
-            if (result.getSteps().size() > 0) {
-                result.setStart(result.getSteps().get(0).getStart());
-                result.setStop(result.getSteps().get(result.getSteps().size() - 1).getStop());
-            }
+        }
+        if (Objects.nonNull(result.getStart()) && isNull(result.getStop()) && node.has(DURATION)) {
+            final double duration = node.get(DURATION).get(VALUE).asDouble();
+            result.setStop(result.getStart() + (long) (duration * 1000));
         }
         return result;
     }
@@ -177,7 +181,7 @@ public class Allure2ExportFormatter implements ExportFormatter {
 
         final List<Attachment> attachments = getAttachments(values(activity, ATTACHMENTS));
         if (activityTitle.startsWith("Start Test at") && activity.has(ACTIVITY_START)) {
-            context.getResult().setStart(parseDate(activity.get(ACTIVITY_START).get(VALUE).asText()));
+            context.getResult().setStart(getTimestamp(activity, ACTIVITY_START));
             context.getCurrent().getAttachments().addAll(attachments);
             return;
         }
@@ -211,10 +215,8 @@ public class Allure2ExportFormatter implements ExportFormatter {
                 item.setStatus(status);
             });
         }
-        if (activity.has(ACTIVITY_START) && activity.has(ACTIVITY_FINISH)) {
-            step.setStart(parseDate(activity.get(ACTIVITY_START).get(VALUE).asText()));
-            step.setStop(parseDate(activity.get(ACTIVITY_FINISH).get(VALUE).asText()));
-        }
+        step.setStart(getTimestamp(activity, ACTIVITY_START));
+        step.setStop(getTimestamp(activity, ACTIVITY_FINISH));
         for (JsonNode subActivity : values(activity, SUBACTIVITIES)) {
             parseStep(subActivity, context.child(step));
         }
@@ -250,17 +252,23 @@ public class Allure2ExportFormatter implements ExportFormatter {
         return attachments;
     }
 
+    private static Long getTimestamp(final JsonNode node, final String field) {
+        final String value = node.path(field).path(VALUE).textValue();
+        return isNull(value) ? null : parseDate(value);
+    }
+
     private int getPosition(final List<StepResult> steps, final StepResult step) {
-        int position = 0;
+        final Long timestamp = step.getStart();
+        if (isNull(timestamp)) {
+            return 0;
+        }
         for (int i = 0; i < steps.size(); i++) {
-            final StepResult prevStep = steps.get(i == 0 ? 0 : i - 1);
-            final StepResult currStep = steps.get(i);
-            if (prevStep.getStop() <= step.getStart() && step.getStop() <= currStep.getStart()) {
-                position = i;
-                break;
+            final Long start = steps.get(i).getStart();
+            if (Objects.nonNull(start) && timestamp <= start) {
+                return i;
             }
         }
-        return position;
+        return steps.size();
     }
 
     private Status getTestStatus(final JsonNode node) {
@@ -300,7 +308,7 @@ public class Allure2ExportFormatter implements ExportFormatter {
     }
 
     private StepResult getFailureStep(final JsonNode activityFailure) {
-        final Long timestamp = parseDate(activityFailure.get(FAILURE_TIMESTAMP).get(VALUE).asText());
+        final Long timestamp = getTimestamp(activityFailure, FAILURE_TIMESTAMP);
         final String message = activityFailure.get(FAILURE_MESSAGE).get(VALUE).asText();
         final String trace = getStackTrace(activityFailure);
         final Status failedStatus = Status.FAILED;
