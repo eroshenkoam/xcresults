@@ -3,17 +3,30 @@ name: Build
 on:
   pull_request:
   push:
-    branches:
-      - '*'
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: gradle
+      - run: ./gradlew build
+
+  native:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
         id: jdk11
         with:
@@ -23,11 +36,12 @@ jobs:
         with:
           java-version: '17'
           distribution: 'graalvm'
-      - run: ./gradlew -Dorg.gradle.java.installations.fromEnv=JDK11_HOME build nativeCompile
+      - run: ./gradlew -Dorg.gradle.java.installations.fromEnv=JDK11_HOME nativeCompile
         env:
           JDK11_HOME: ${{ steps.jdk11.outputs.path }}
+      - run: ./build/native/nativeCompile/xcresults export --help
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           path: build/native/nativeCompile/xcresults
           name: xcresults
